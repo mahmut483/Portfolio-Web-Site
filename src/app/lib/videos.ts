@@ -49,7 +49,8 @@ export const videos: VideoInfo[] = [
     src: "/media/animations/sandik.mp4",
     poster: "/media/animations/sandik.jpg",
     title: "Chest Animation",
-    description: "A short chest animation by Mahmut Karaarslan.",
+    description:
+      "Chest-opening animation made in Spine 2D with 2.5D depth techniques; VFX, sound effects and camera moves added in After Effects.",
     duration: "PT7.04S",
     uploadDate: "2026-11-23T00:00:00+03:00",
   },
