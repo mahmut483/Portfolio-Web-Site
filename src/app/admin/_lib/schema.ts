@@ -94,7 +94,8 @@ export type MasterCv = { content: CvContent; updatedAt: string };
 
 // ── Fact bank ────────────────────────────────────────────────────────────────
 
-// How much of the work was his. The AI may only use strong verbs (led, owned...) for solo/lead.
+// How much of the work was his. No longer asked in the UI (the owner found it confusing): verb
+// strength is capped by the statement's own wording instead. Kept so old data still parses.
 export const OWNERSHIP = ["solo", "lead", "core", "contributor", "assisted"] as const;
 export const OWNERSHIP_LABEL: Record<(typeof OWNERSHIP)[number], string> = {
   solo: "Tek başıma",
@@ -142,6 +143,27 @@ export const FACT_KIND_LABEL: Record<(typeof FACT_KIND)[number], string> = {
   other: "Diğer",
 };
 
+// The statuses that make sense for each kind (the card form only offers these)
+export const STATUS_FOR_KIND: Record<(typeof FACT_KIND)[number], readonly (typeof FACT_STATUS)[number][]> = {
+  role: ["employment", "internship", "freelance"],
+  project: ["shipped", "live", "prototype", "jam", "case_study", "personal", "coursework", "other"],
+  education: ["coursework", "other"],
+  skill: FACT_STATUS,
+  achievement: FACT_STATUS,
+  other: FACT_STATUS,
+};
+
+// A card is one job, project or school. Its kind, status and dates hold for every fact under it.
+export const cardInputSchema = z.object({
+  name: z.string().trim().min(1, "Ad boş olamaz").max(120), // employer or project name, e.g. "Brew Games"
+  kind: z.enum(FACT_KIND),
+  status: z.enum(FACT_STATUS).nullable(),
+  start: yearMonth.nullable(),
+  end: yearMonth.nullable(),
+});
+export type CardInput = z.infer<typeof cardInputSchema>;
+export type Card = CardInput & { id: string; createdAt: string; updatedAt: string };
+
 export const metricSchema = z.object({
   value: text(20), // "12", "1.2M"
   unit: text(20), // "%", "installs"
@@ -152,12 +174,8 @@ export const metricSchema = z.object({
 export const factInputSchema = z.object({
   // One claim, in his own words, in English. This is the only text the AI may build on.
   statement: z.string().trim().min(10, "En az 10 karakter").max(400),
-  kind: z.enum(FACT_KIND),
-  context: text(120), // employer or project name
-  start: yearMonth.nullable(),
-  end: yearMonth.nullable(),
+  cardId: id, // the job / project / school it belongs to
   ownership: z.enum(OWNERSHIP).nullable(),
-  status: z.enum(FACT_STATUS).nullable(),
   tools: z.array(text(60)).max(20),
   metrics: z.array(metricSchema).max(5),
   qualifiers: z.array(text(40)).max(10), // "AI-assisted", "illustrations not mine"...
@@ -165,7 +183,13 @@ export const factInputSchema = z.object({
 });
 
 export type FactInput = z.infer<typeof factInputSchema>;
+// A fact as the rest of the app reads it: its own fields plus its card's (context = card name)
 export type Fact = FactInput & {
+  context: string;
+  kind: Card["kind"];
+  status: Card["status"];
+  start: Card["start"];
+  end: Card["end"];
   id: string;
   confirmed: boolean;
   confirmedAt: string | null;

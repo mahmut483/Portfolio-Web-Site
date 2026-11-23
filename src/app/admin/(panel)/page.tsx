@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getMasterCv } from "@/server/data/cv";
 import { factBankStats } from "@/server/data/facts";
+import { listJobs, listVersions } from "@/server/data/jobs";
 
 // Only static chrome renders outside Suspense (it ends up in the prerendered shell, visible to anyone).
 // Everything owner-specific is loaded inside <Dashboard>, whose data functions call requireOwner().
@@ -19,7 +20,7 @@ export default function AdminHomePage() {
 const card = "block rounded-2xl border border-line bg-panel p-5 transition-colors hover:border-line-strong";
 
 async function Dashboard() {
-  const [stats, master] = await Promise.all([factBankStats(), getMasterCv()]);
+  const [stats, master, jobs, versions] = await Promise.all([factBankStats(), getMasterCv(), listJobs(), listVersions()]);
 
   return (
     <ul className="mt-10 grid gap-4 sm:grid-cols-2">
@@ -43,18 +44,24 @@ async function Dashboard() {
           </p>
         </Link>
       </li>
-      {[
-        { title: "İlanlar", note: "İlan analizi, eksikler raporu, öneriler" },
-        { title: "CV'ler", note: "İlana özel CV geçmişi ve sabit CV listesi" },
-      ].map((s) => (
-        <li key={s.title} className="rounded-2xl border border-line p-5 opacity-70">
-          <div className="flex items-center justify-between gap-3">
-            <span className="font-display text-xl font-semibold">{s.title}</span>
-            <span className="rounded-full border border-line-strong px-2.5 py-0.5 text-xs text-mist">Aşama 3–4</span>
-          </div>
-          <p className="mt-2 text-sm text-mist">{s.note}</p>
-        </li>
-      ))}
+      <li>
+        <Link href="/admin/jobs" className={card}>
+          <span className="font-display text-xl font-semibold">İlanlar</span>
+          <p className="mt-2 text-sm text-mist">
+            {jobs.length ? `${jobs.length} ilan · son: ${jobs[0].title || "İsimsiz"} (%${jobs[0].percent})` : "İlan yapıştır, eşleşme puanını ve eksikleri gör"}
+          </p>
+        </Link>
+      </li>
+      <li>
+        <Link href="/admin/versions" className={card}>
+          <span className="font-display text-xl font-semibold">CV&apos;ler</span>
+          <p className="mt-2 text-sm text-mist">
+            {versions.length
+              ? `${versions.filter((v) => v.kind === "job").length} ilana özel · ${versions.filter((v) => v.kind === "fixed").length} sabit`
+              : "İlana özel ve sabit CV'ler burada"}
+          </p>
+        </Link>
+      </li>
     </ul>
   );
 }

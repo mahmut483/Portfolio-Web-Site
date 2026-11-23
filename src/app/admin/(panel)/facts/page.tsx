@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { listAbsences, listFacts, listSkills } from "@/server/data/facts";
+import { listAbsences, listSkills, loadFactBank } from "@/server/data/facts";
 import FactBank from "./FactBank";
 
 export const metadata: Metadata = { title: "Bilgi Bankası" };
@@ -22,6 +22,6 @@ export default function FactsPage() {
 
 async function FactBankLoader() {
   // Each data function calls requireOwner()
-  const [facts, absences, skills] = await Promise.all([listFacts(), listAbsences(), listSkills()]);
-  return <FactBank facts={facts} absences={absences} skills={skills} />;
+  const [{ cards, facts }, absences, skills] = await Promise.all([loadFactBank(), listAbsences(), listSkills()]);
+  return <FactBank cards={cards} facts={facts} absences={absences} skills={skills} />;
 }

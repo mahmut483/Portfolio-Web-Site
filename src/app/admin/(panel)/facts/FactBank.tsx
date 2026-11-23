@@ -7,16 +7,16 @@ import { lintText } from "../../_lib/lint";
 import {
   FACT_KIND_LABEL,
   FACT_STATUS_LABEL,
-  OWNERSHIP_LABEL,
   absenceInputSchema,
   type Absence,
+  type Card,
   type Fact,
   type Skill,
 } from "../../_lib/schema";
-import { addAbsenceAction, deleteFactAction, removeAbsenceAction, setFactConfirmedAction } from "./actions";
+import { addAbsenceAction, removeAbsenceAction, setFactConfirmedAction } from "./actions";
 import FactForm, {
+  CardForm,
   LintList,
-  chipClass,
   errorClass,
   hintClass,
   inputClass,
@@ -37,9 +37,17 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "skills", label: "Beceri sözlüğü" },
 ];
 
-const ORIGIN_LABEL: Record<Fact["origin"], string> = { cv: "CV'den", site: "Siteden", manual: "Elle" };
-
-export default function FactBank({ facts, absences, skills }: { facts: Fact[]; absences: Absence[]; skills: Skill[] }) {
+export default function FactBank({
+  cards,
+  facts,
+  absences,
+  skills,
+}: {
+  cards: Card[];
+  facts: Fact[];
+  absences: Absence[];
+  skills: Skill[];
+}) {
   const [tab, setTab] = useState<TabKey>("facts");
   const [status, setStatus] = useState("");
   const uid = useId();
@@ -104,7 +112,7 @@ export default function FactBank({ facts, absences, skills }: { facts: Fact[]; a
           className="mt-8 rounded-2xl"
         >
           {t.key === "facts" ? (
-            <FactsPanel facts={facts} skills={skills} announce={setStatus} />
+            <CardsPanel cards={cards} facts={facts} skills={skills} announce={setStatus} />
           ) : t.key === "absences" ? (
             <AbsencesPanel absences={absences} announce={setStatus} />
           ) : (
@@ -116,13 +124,12 @@ export default function FactBank({ facts, absences, skills }: { facts: Fact[]; a
   );
 }
 
-// ── Bilgiler ────────────────────────────────────────────────────────────────────────────────────
+// ── Bilgiler (iş / proje kartları) ──────────────────────────────────────────────────────────────
 
-function FactsPanel({ facts, skills, announce }: { facts: Fact[]; skills: Skill[]; announce: Announce }) {
+function CardsPanel({ cards, facts, skills, announce }: { cards: Card[]; facts: Fact[]; skills: Skill[]; announce: Announce }) {
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
-  const pending = facts.filter((f) => !f.confirmed);
-  const confirmed = facts.filter((f) => f.confirmed);
+  const confirmed = facts.filter((f) => f.confirmed).length;
 
   const closeAdd = () => {
     setAdding(false);
@@ -130,25 +137,25 @@ function FactsPanel({ facts, skills, announce }: { facts: Fact[]; skills: Skill[
   };
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="max-w-2xl text-sm text-mist">
-          Her bilgi tek bir iddia. Onaylamadan önce cümleyi kendi kelimelerinle düzelt, “Rolüm” ve “Durum”u seç.
+        <p className="text-sm text-mist">
+          {facts.length} bilgi · <span className="text-ink">{confirmed} onaylı</span>
+          {facts.length - confirmed > 0 ? <> · <span className="text-amber-200">{facts.length - confirmed} onay bekliyor</span></> : null}
         </p>
         <button
           ref={addButton}
           type="button"
           aria-expanded={adding}
           onClick={() => setAdding(true)}
-          className={buttonPrimary}
+          className={smallButton}
         >
-          Yeni bilgi ekle
+          + Yeni iş / proje
         </button>
       </div>
 
       {adding ? (
-        <FactForm
-          skills={skills}
+        <CardForm
           onCancel={closeAdd}
           onDone={(message) => {
             closeAdd();
@@ -157,77 +164,126 @@ function FactsPanel({ facts, skills, announce }: { facts: Fact[]; skills: Skill[
         />
       ) : null}
 
-      {facts.length === 0 ? (
-        <p className="text-sm text-mist">
-          Henüz bilgi yok. CV&apos;den çıkarılan taslaklar ve elle eklediklerin burada görünür.
-        </p>
+      {cards.length === 0 ? (
+        <p className="text-sm text-mist">Henüz iş ya da proje yok. Önce bir kart ekle, bilgileri altına yaz.</p>
       ) : (
-        <>
-          <FactGroup
-            title="Onay bekleyen"
-            facts={pending}
-            empty="Onay bekleyen bilgi yok."
-            skills={skills}
-            announce={announce}
-          />
-          <FactGroup
-            title="Onaylı"
-            facts={confirmed}
-            empty="Henüz onaylı bilgi yok."
-            skills={skills}
-            announce={announce}
-          />
-        </>
+        <ul className="space-y-5">
+          {cards.map((card) => (
+            <li key={card.id}>
+              <CardSection
+                card={card}
+                cards={cards}
+                facts={facts.filter((f) => f.cardId === card.id)}
+                skills={skills}
+                announce={announce}
+              />
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
 }
 
-function FactGroup({
-  title,
+const badgeClass = "rounded-full border border-line-strong px-2.5 py-0.5 text-xs text-mist";
+
+function CardSection({
+  card,
+  cards,
   facts,
-  empty,
   skills,
   announce,
 }: {
-  title: string;
+  card: Card;
+  cards: Card[];
   facts: Fact[];
-  empty: string;
   skills: Skill[];
   announce: Announce;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
   const headingId = useId();
+  const range = formatRange(card.start, card.end, card.kind === "role");
+
+  if (editing) {
+    return (
+      <CardForm
+        card={card}
+        factCount={facts.length}
+        onCancel={() => setEditing(false)}
+        onDone={(message) => {
+          setEditing(false);
+          announce(message);
+        }}
+      />
+    );
+  }
+
   return (
-    <section aria-labelledby={headingId}>
-      <h2 id={headingId} className="font-display text-xl font-semibold">
-        {title} <span className="font-normal text-mist tabular-nums">({facts.length})</span>
-      </h2>
-      {facts.length === 0 ? (
-        <p className="mt-3 text-sm text-mist">{empty}</p>
-      ) : (
-        <ul className="mt-4 space-y-4">
+    <section aria-labelledby={headingId} className="rounded-2xl border border-line bg-panel p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id={headingId} lang="en" className="font-display text-xl font-semibold break-words">
+            {card.name}
+          </h2>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-mist">
+            <span className={badgeClass}>{FACT_KIND_LABEL[card.kind]}</span>
+            {card.status ? (
+              <span className={badgeClass}>{FACT_STATUS_LABEL[card.status]}</span>
+            ) : (
+              <span className="rounded-full border border-amber-300/40 px-2.5 py-0.5 text-xs text-amber-200">Durum seçilmedi</span>
+            )}
+            {range ? <span lang="en">{range}</span> : null}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          aria-label={`Kartı düzenle (${card.name})`}
+          className={smallButton}
+        >
+          Düzenle
+        </button>
+      </div>
+
+      {facts.length > 0 ? (
+        <ul className="mt-4 divide-y divide-line border-t border-line">
           {facts.map((fact) => (
-            <li key={fact.id}>
-              <FactCard fact={fact} skills={skills} announce={announce} />
+            <li key={fact.id} className="py-3">
+              <FactRow fact={fact} cards={cards} skills={skills} announce={announce} />
             </li>
           ))}
         </ul>
+      ) : (
+        <p className="mt-4 text-sm text-mist">Bu kartta henüz bilgi yok.</p>
       )}
+
+      <div className="mt-3">
+        {adding ? (
+          <FactForm
+            cardId={card.id}
+            cards={cards}
+            skills={skills}
+            onCancel={() => setAdding(false)}
+            onDone={(message) => {
+              setAdding(false);
+              announce(message);
+            }}
+          />
+        ) : (
+          <button type="button" onClick={() => setAdding(true)} className={smallButton} aria-label={`Bilgi ekle (${card.name})`}>
+            + Bilgi ekle
+          </button>
+        )}
+      </div>
     </section>
   );
 }
 
-const badgeClass = "rounded-full border border-line-strong px-2.5 py-0.5 text-xs text-mist";
-
-function NotSelected() {
-  return <span className="text-amber-200">Seçilmedi</span>;
-}
-
-function FactCard({ fact, skills, announce }: { fact: Fact; skills: Skill[]; announce: Announce }) {
+function FactRow({ fact, cards, skills, announce }: { fact: Fact; cards: Card[]; skills: Skill[]; announce: Announce }) {
   const [editing, setEditing] = useState(false);
   const { pending, error, setError, run } = useServerAction();
   const refocusEdit = useRef(false);
-  const uid = useId();
 
   const close = () => {
     refocusEdit.current = true;
@@ -238,6 +294,8 @@ function FactCard({ fact, skills, announce }: { fact: Fact; skills: Skill[]; ann
     return (
       <FactForm
         fact={fact}
+        cardId={fact.cardId}
+        cards={cards}
         skills={skills}
         onCancel={close}
         onDone={(message) => {
@@ -254,145 +312,48 @@ function FactCard({ fact, skills, announce }: { fact: Fact; skills: Skill[]; ann
       () => announce(fact.confirmed ? `${fact.id} onayı kaldırıldı.` : `${fact.id} onaylandı.`),
     );
 
-  const remove = () => {
-    if (!window.confirm(`${fact.id} silinsin mi? Bu geri alınamaz.`)) return;
-    run(
-      () => deleteFactAction(fact.id),
-      () => announce(`${fact.id} silindi.`),
-    );
-  };
-
   const issues = lintText(fact.statement);
-  const range = formatRange(fact.start, fact.end, false);
-  const evidenceIsLink = /^https?:\/\/\S+$/i.test(fact.evidenceUrl);
+  const extras = [
+    fact.metrics.length ? `${fact.metrics.length} ölçüm` : "",
+    fact.qualifiers.length ? fact.qualifiers.join(", ") : "",
+    fact.evidenceUrl ? "kanıt var" : "",
+  ].filter(Boolean);
 
   return (
-    <article aria-labelledby={`${uid}-id`} className="rounded-2xl border border-line bg-panel p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          id={`${uid}-id`}
-          className="rounded-md border border-line-strong bg-night px-1.5 py-0.5 font-mono text-xs text-ink"
-        >
-          {fact.id}
-        </span>
-        <span className={badgeClass}>{FACT_KIND_LABEL[fact.kind]}</span>
-        <span className={badgeClass}>{ORIGIN_LABEL[fact.origin]}</span>
-        {fact.confirmed ? (
-          <span className="rounded-full border border-emerald-300/40 px-2.5 py-0.5 text-xs text-emerald-200">
-            Onaylı
-          </span>
+    <article aria-label={fact.id} className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0 flex-1">
+        <p lang="en" className="break-words leading-relaxed text-ink">
+          {fact.statement}
+        </p>
+        <LintList issues={issues} className="mt-1.5" />
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist">
+          {fact.confirmed ? (
+            <span className="text-emerald-200">✓ Onaylı</span>
+          ) : (
+            <span className="text-amber-200">Onay bekliyor</span>
+          )}
+          {fact.tools.length > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span lang="en">{fact.tools.join(", ")}</span>
+            </>
+          ) : null}
+          {extras.length > 0 ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span lang="en">{extras.join(" · ")}</span>
+            </>
+          ) : null}
+          <span aria-hidden="true">·</span>
+          <span className="font-mono">{fact.id}</span>
+        </p>
+        {error ? (
+          <p role="alert" className={`mt-2 ${errorClass}`}>
+            {error}
+          </p>
         ) : null}
       </div>
-
-      <p lang="en" className="mt-3 break-words text-base leading-relaxed text-ink">
-        {fact.statement}
-      </p>
-      <LintList issues={issues} className="mt-2" />
-
-      <dl className="mt-4 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-        <div className="flex min-w-0 gap-2">
-          <dt className="shrink-0 text-mist">Bağlam</dt>
-          <dd lang="en" className="min-w-0 break-words">
-            {fact.context || "—"}
-          </dd>
-        </div>
-        <div className="flex min-w-0 gap-2">
-          <dt className="shrink-0 text-mist">Tarih</dt>
-          <dd lang="en" className="min-w-0">
-            {range || "—"}
-          </dd>
-        </div>
-        <div className="flex min-w-0 gap-2">
-          <dt className="shrink-0 text-mist">Rolüm</dt>
-          <dd className="min-w-0">{fact.ownership ? OWNERSHIP_LABEL[fact.ownership] : <NotSelected />}</dd>
-        </div>
-        <div className="flex min-w-0 gap-2">
-          <dt className="shrink-0 text-mist">Durum</dt>
-          <dd className="min-w-0">{fact.status ? FACT_STATUS_LABEL[fact.status] : <NotSelected />}</dd>
-        </div>
-
-        {fact.tools.length > 0 ? (
-          <div className="flex min-w-0 flex-wrap items-baseline gap-2 sm:col-span-2">
-            <dt className="shrink-0 text-mist">Araçlar</dt>
-            <dd className="min-w-0">
-              <ul lang="en" className="flex flex-wrap gap-1.5">
-                {fact.tools.map((tool) => (
-                  <li key={tool} className={chipClass}>
-                    {tool}
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-        ) : null}
-
-        {fact.qualifiers.length > 0 ? (
-          <div className="flex min-w-0 flex-wrap items-baseline gap-2 sm:col-span-2">
-            <dt className="shrink-0 text-mist">Kapsam notları</dt>
-            <dd className="min-w-0">
-              <ul lang="en" className="flex flex-wrap gap-1.5">
-                {fact.qualifiers.map((q) => (
-                  <li key={q} className={`${chipClass} border-dashed`}>
-                    {q}
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-        ) : null}
-
-        {fact.metrics.length > 0 ? (
-          <div className="min-w-0 sm:col-span-2">
-            <dt className="text-mist">Ölçümler</dt>
-            <dd className="mt-1">
-              <ul className="space-y-1">
-                {fact.metrics.map((m, i) => (
-                  <li key={i} className="break-words">
-                    <span lang="en">
-                      {m.value}
-                      {m.unit ? ` ${m.unit}` : ""} – {m.label}
-                    </span>{" "}
-                    {m.source ? (
-                      <span className="text-mist">(kaynak: {m.source})</span>
-                    ) : (
-                      <span className="text-amber-200">(kaynak yazılmadı)</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-        ) : null}
-
-        {fact.evidenceUrl ? (
-          <div className="flex min-w-0 gap-2 sm:col-span-2">
-            <dt className="shrink-0 text-mist">Kanıt</dt>
-            <dd className="min-w-0 break-all">
-              {evidenceIsLink ? (
-                <a
-                  href={fact.evidenceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline decoration-line-strong underline-offset-4 hover:decoration-ink"
-                >
-                  {fact.evidenceUrl}
-                </a>
-              ) : (
-                fact.evidenceUrl
-              )}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
-
-      {fact.origin !== "manual" && fact.sourceText ? (
-        <details className="mt-4 rounded-xl border border-line bg-night/60 px-4 py-3 text-sm">
-          <summary className="cursor-pointer text-mist hover:text-ink">Kaynak metin</summary>
-          <p className="mt-2 whitespace-pre-wrap break-words text-ink/90">{fact.sourceText}</p>
-        </details>
-      ) : null}
-
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 gap-2">
         <button
           type="button"
           onClick={toggleConfirm}
@@ -420,22 +381,7 @@ function FactCard({ fact, skills, announce }: { fact: Fact; skills: Skill[]; ann
         >
           Düzenle
         </button>
-        <button
-          type="button"
-          onClick={remove}
-          disabled={pending}
-          aria-label={`Sil (${fact.id})`}
-          className={smallDanger}
-        >
-          Sil
-        </button>
-        {pending ? <span className="text-sm text-mist">Kaydediliyor…</span> : null}
       </div>
-      {error ? (
-        <p role="alert" className={`mt-3 ${errorClass}`}>
-          {error}
-        </p>
-      ) : null}
     </article>
   );
 }

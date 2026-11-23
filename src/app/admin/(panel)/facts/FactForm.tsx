@@ -7,18 +7,26 @@ import { lintText, type LintIssue } from "../../_lib/lint";
 import {
   FACT_KIND,
   FACT_KIND_LABEL,
-  FACT_STATUS,
   FACT_STATUS_LABEL,
-  OWNERSHIP,
-  OWNERSHIP_LABEL,
+  STATUS_FOR_KIND,
+  cardInputSchema,
   factInputSchema,
   yearMonth,
   type ActionResult,
+  type Card,
+  type CardInput,
   type Fact,
   type FactInput,
   type Skill,
 } from "../../_lib/schema";
-import { createFactAction, updateFactAction } from "./actions";
+import {
+  createCardAction,
+  createFactAction,
+  deleteCardAction,
+  deleteFactAction,
+  updateCardAction,
+  updateFactAction,
+} from "./actions";
 
 // ── Shared bits for the fact bank screens (FactBank, SkillDictionary) ───────────────────────────
 
@@ -136,21 +144,193 @@ export function LintList({ issues, id, className = "" }: { issues: LintIssue[]; 
   );
 }
 
-// ── Fact form ───────────────────────────────────────────────────────────────────────────────────
+// ── Card form (one job / project / school) ──────────────────────────────────────────────────────
 
-type Ownership = NonNullable<FactInput["ownership"]>;
-type Status = NonNullable<FactInput["status"]>;
+type CardDraft = { name: string; kind: CardInput["kind"]; status: string; start: string; end: string };
+
+const CARD_KINDS = FACT_KIND.filter((k) => k !== "skill");
+
+function toCardDraft(card?: Card): CardDraft {
+  return {
+    name: card?.name ?? "",
+    kind: card?.kind ?? "role",
+    status: card?.status ?? "",
+    start: card?.start ?? "",
+    end: card?.end ?? "",
+  };
+}
+
+function toCardInput(d: CardDraft): CardInput {
+  return {
+    name: d.name.trim(),
+    kind: d.kind,
+    status: (pick(STATUS_FOR_KIND[d.kind], d.status) || null) as CardInput["status"],
+    start: d.start.trim() || null,
+    end: d.end.trim() || null,
+  };
+}
+
+function checkCard(input: CardInput): string | null {
+  if (!input.name) return "Ad boş olamaz.";
+  if (input.start && !yearMonth.safeParse(input.start).success) return "Başlangıç YYYY-AA ya da YYYY olmalı (ör. 2024-09).";
+  if (input.end && !yearMonth.safeParse(input.end).success) return "Bitiş YYYY-AA ya da YYYY olmalı (ör. 2025-02).";
+  if (input.start && input.end && isEndBeforeStart(input.start, input.end)) return "Bitiş, başlangıçtan önce olamaz.";
+  const parsed = cardInputSchema.safeParse(input);
+  return parsed.success ? null : (parsed.error.issues[0]?.message ?? "Geçersiz değer");
+}
+
+export function CardForm({
+  card,
+  factCount = 0,
+  onCancel,
+  onDone,
+}: {
+  card?: Card;
+  factCount?: number;
+  onCancel: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [draft, setDraft] = useState<CardDraft>(() => toCardDraft(card));
+  const { pending, error, setError, run } = useServerAction();
+  const nameRef = useRef<HTMLInputElement>(null);
+  const uid = useId();
+
+  useEffect(() => {
+    nameRef.current?.focus();
+  }, []);
+
+  const set = <K extends keyof CardDraft>(key: K, value: CardDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  const statuses = STATUS_FOR_KIND[draft.kind];
+
+  const submit = (e: React.SubmitEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (pending) return;
+    const input = toCardInput(draft);
+    const problem = checkCard(input);
+    if (problem) return setError(problem);
+    run(
+      () => (card ? updateCardAction(card.id, input) : createCardAction(input)),
+      () => onDone(card ? `${input.name} kaydedildi.` : `${input.name} eklendi.`),
+    );
+  };
+
+  const remove = () => {
+    if (!card || !window.confirm(`"${card.name}" kartı silinsin mi?`)) return;
+    run(
+      () => deleteCardAction(card.id),
+      () => onDone(`${card.name} silindi.`),
+    );
+  };
+
+  return (
+    <form onSubmit={submit} noValidate aria-labelledby={`${uid}-title`} className="rounded-2xl border border-line-strong bg-panel p-5 sm:p-6">
+      <h2 id={`${uid}-title`} className="font-display text-lg font-semibold">
+        {card ? `${card.name} düzenleniyor` : "Yeni iş / proje"}
+      </h2>
+
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <Field label="Ad" className="sm:col-span-2">
+          {(p) => (
+            <input
+              {...p}
+              ref={nameRef}
+              lang="en"
+              maxLength={120}
+              value={draft.name}
+              onChange={(e) => set("name", e.target.value)}
+              placeholder="Brew Games"
+              className={inputClass}
+            />
+          )}
+        </Field>
+        <Field label="Tür">
+          {(p) => (
+            <select
+              {...p}
+              value={draft.kind}
+              onChange={(e) => set("kind", pick(FACT_KIND, e.target.value) || draft.kind)}
+              className={inputClass}
+            >
+              {CARD_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {FACT_KIND_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="Durum">
+          {(p) => (
+            <select {...p} value={pick(statuses, draft.status)} onChange={(e) => set("status", e.target.value)} className={inputClass}>
+              <option value="">Seçilmedi</option>
+              {statuses.map((s) => (
+                <option key={s} value={s}>
+                  {FACT_STATUS_LABEL[s]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="Başlangıç">
+          {(p) => (
+            <input
+              {...p}
+              inputMode="numeric"
+              maxLength={7}
+              value={draft.start}
+              onChange={(e) => set("start", e.target.value.trim())}
+              placeholder="2024-09"
+              className={inputClass}
+            />
+          )}
+        </Field>
+        <Field label="Bitiş" hint="Devam ediyorsa boş bırak.">
+          {(p) => (
+            <input
+              {...p}
+              inputMode="numeric"
+              maxLength={7}
+              value={draft.end}
+              onChange={(e) => set("end", e.target.value.trim())}
+              placeholder="2025-02"
+              className={inputClass}
+            />
+          )}
+        </Field>
+      </div>
+
+      {error ? (
+        <p role="alert" className={`mt-4 ${errorClass}`}>
+          {error}
+        </p>
+      ) : null}
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button type="submit" disabled={pending} className={`${buttonPrimary} disabled:opacity-60`}>
+          {pending ? "Kaydediliyor…" : "Kaydet"}
+        </button>
+        <button type="button" onClick={onCancel} disabled={pending} className={`${buttonSecondary} disabled:opacity-60`}>
+          İptal
+        </button>
+        {card && factCount === 0 ? (
+          <button type="button" onClick={remove} disabled={pending} className={`${smallDanger} ml-auto`}>
+            Kartı sil
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+// ── Fact form (one claim under a card) ──────────────────────────────────────────────────────────
+
 type Metric = FactInput["metrics"][number];
 type MetricRow = Metric & { key: string };
 
 type Draft = {
   statement: string;
-  kind: FactInput["kind"];
-  context: string;
-  start: string;
-  end: string;
-  ownership: Ownership | "";
-  status: Status | "";
+  cardId: string;
+  ownership: FactInput["ownership"]; // legacy, not edited any more
   tools: string;
   qualifiers: string;
   metrics: MetricRow[];
@@ -159,15 +339,11 @@ type Draft = {
 
 const MAX_METRICS = 5;
 
-function toDraft(fact?: Fact): Draft {
+function toDraft(cardId: string, fact?: Fact): Draft {
   return {
     statement: fact?.statement ?? "",
-    kind: fact?.kind ?? "project",
-    context: fact?.context ?? "",
-    start: fact?.start ?? "",
-    end: fact?.end ?? "",
-    ownership: fact?.ownership ?? "",
-    status: fact?.status ?? "",
+    cardId: fact?.cardId ?? cardId,
+    ownership: fact?.ownership ?? null,
     tools: fact ? fact.tools.join(", ") : "",
     qualifiers: fact ? fact.qualifiers.join(", ") : "",
     // Stable keys for existing rows; new rows get newId() in the click handler
@@ -181,12 +357,8 @@ const isEmptyMetric = (m: Metric) => !m.value.trim() && !m.unit.trim() && !m.lab
 function toInput(d: Draft): FactInput {
   return {
     statement: d.statement.trim(),
-    kind: d.kind,
-    context: d.context.trim(),
-    start: d.start.trim() || null,
-    end: d.end.trim() || null,
-    ownership: d.ownership || null,
-    status: d.status || null,
+    cardId: d.cardId,
+    ownership: d.ownership,
     tools: splitList(d.tools),
     qualifiers: splitList(d.qualifiers),
     metrics: d.metrics
@@ -198,12 +370,7 @@ function toInput(d: Draft): FactInput {
 
 const FIELD_LABEL: Record<string, string> = {
   statement: "Cümle",
-  kind: "Tür",
-  context: "Bağlam",
-  start: "Başlangıç",
-  end: "Bitiş",
-  ownership: "Rolüm",
-  status: "Durum",
+  cardId: "Kart",
   tools: "Araçlar",
   metrics: "Ölçümler",
   qualifiers: "Kapsam notları",
@@ -211,15 +378,9 @@ const FIELD_LABEL: Record<string, string> = {
 };
 
 // Client-side checks with Turkish messages. The Server Action validates the same input again.
-function check(draft: Draft, input: FactInput, confirmed: boolean): string | null {
+function check(draft: Draft, input: FactInput): string | null {
   if (input.statement.length < 10) return "Cümle en az 10 karakter olmalı.";
   if (input.statement.length > 400) return "Cümle en fazla 400 karakter olabilir.";
-  if (input.start && !yearMonth.safeParse(input.start).success) return "Başlangıç YYYY-AA ya da YYYY biçiminde olmalı (ör. 2024-09 ya da 2024).";
-  if (input.end && !yearMonth.safeParse(input.end).success) return "Bitiş YYYY-AA ya da YYYY biçiminde olmalı (ör. 2025-02 ya da 2025).";
-  if (input.start && input.end && isEndBeforeStart(input.start, input.end)) return "Bitiş, başlangıçtan önce olamaz.";
-  if (confirmed && (!input.ownership || !input.status)) {
-    return "Onaylı bir bilgide \"Rolüm\" ve \"Durum\" boş bırakılamaz. Boşaltmak için önce onayı kaldır.";
-  }
   if (input.tools.length > 20) return "En fazla 20 araç yazabilirsin.";
   const longTool = input.tools.find((t) => t.length > 60);
   if (longTool) return `Araç adı en fazla 60 karakter olabilir: "${longTool.slice(0, 40)}…"`;
@@ -257,17 +418,21 @@ function toolSuggestions(value: string, skills: Skill[]): string[] {
 
 export default function FactForm({
   fact,
+  cardId,
+  cards,
   skills,
   onCancel,
   onDone,
 }: {
   fact?: Fact;
+  cardId: string;
+  cards: Card[];
   skills: Skill[];
   onCancel: () => void;
   onDone: (message: string) => void;
 }) {
-  const [draft, setDraft] = useState<Draft>(() => toDraft(fact));
-  const [baseline] = useState(() => JSON.stringify(toInput(toDraft(fact))));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(cardId, fact));
+  const [baseline] = useState(() => JSON.stringify(toInput(toDraft(cardId, fact))));
   const { pending, error, setError, run } = useServerAction();
   const statementRef = useRef<HTMLTextAreaElement>(null);
   const focusMetric = useRef<string | null>(null);
@@ -276,6 +441,10 @@ export default function FactForm({
 
   const statement = useDeferredValue(draft.statement);
   const issues = lintText(statement);
+  // "More" opens by itself when the fact already uses any of its fields
+  const [moreOpen] = useState(
+    () => Boolean(fact && (fact.metrics.length || fact.qualifiers.length || fact.evidenceUrl || fact.sourceText)),
+  );
 
   useEffect(() => {
     statementRef.current?.focus();
@@ -310,14 +479,14 @@ export default function FactForm({
     e.preventDefault();
     if (pending) return;
     const input = toInput(draft);
-    const problem = check(draft, input, fact?.confirmed ?? false);
+    const problem = check(draft, input);
     if (problem) {
       setError(problem);
       return;
     }
     run(
       () => (fact ? updateFactAction(fact.id, input) : createFactAction(input)),
-      () => onDone(fact ? `${fact.id} kaydedildi.` : "Yeni bilgi eklendi; onay bekleyenler arasında."),
+      () => onDone(fact ? `${fact.id} kaydedildi.` : "Yeni bilgi eklendi; onay bekliyor."),
     );
   };
 
@@ -325,6 +494,14 @@ export default function FactForm({
     const dirty = JSON.stringify(toInput(draft)) !== baseline;
     if (dirty && !window.confirm("Kaydedilmemiş değişiklikler silinecek. Kapatılsın mı?")) return;
     onCancel();
+  };
+
+  const remove = () => {
+    if (!fact || !window.confirm(`${fact.id} silinsin mi? Bu geri alınamaz.`)) return;
+    run(
+      () => deleteFactAction(fact.id),
+      () => onDone(`${fact.id} silindi.`),
+    );
   };
 
   const statementDescribedBy = [`${uid}-statement-hint`, issues.length ? `${uid}-lint` : null]
@@ -336,28 +513,21 @@ export default function FactForm({
       onSubmit={submit}
       noValidate
       aria-labelledby={`${uid}-title`}
-      className="rounded-2xl border border-line-strong bg-panel p-5 sm:p-6"
+      className="rounded-xl border border-line-strong bg-night/60 p-4 sm:p-5"
     >
-      {/* The new-fact form sits next to the h2 groups; the edit form sits inside a group */}
-      {fact ? (
-        <h3 id={`${uid}-title`} className="font-display text-lg font-semibold">
-          {fact.id} düzenleniyor
-        </h3>
-      ) : (
-        <h2 id={`${uid}-title`} className="font-display text-lg font-semibold">
-          Yeni bilgi
-        </h2>
-      )}
+      <h3 id={`${uid}-title`} className="sr-only">
+        {fact ? `${fact.id} düzenleniyor` : "Yeni bilgi"}
+      </h3>
 
-      <div className="mt-5">
+      <div>
         <label htmlFor={`${uid}-statement`} className={labelClass}>
-          Cümle
+          Ne yaptın?
         </label>
         <textarea
           id={`${uid}-statement`}
           ref={statementRef}
           lang="en"
-          rows={3}
+          rows={2}
           maxLength={400}
           value={draft.statement}
           onChange={(e) => set("statement", e.target.value)}
@@ -365,8 +535,8 @@ export default function FactForm({
           placeholder="Built the level editor for a Unity puzzle prototype."
           className={`${inputClass} resize-y leading-relaxed`}
         />
-        <div className="mt-1.5 flex justify-between gap-4 text-xs text-mist">
-          <p id={`${uid}-statement-hint`}>Kendi cümlen, İngilizce, tek bir iddia.</p>
+        <div className="mt-1 flex justify-between gap-4 text-xs text-mist">
+          <p id={`${uid}-statement-hint`}>İngilizce, tek bir iddia.</p>
           <p aria-hidden="true" className="shrink-0 tabular-nums">
             {draft.statement.trim().length}/400
           </p>
@@ -374,279 +544,203 @@ export default function FactForm({
         <LintList id={`${uid}-lint`} issues={issues} className="mt-2" />
       </div>
 
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <Field label="Tür">
-          {(p) => (
-            <select
-              {...p}
-              value={draft.kind}
-              onChange={(e) => set("kind", pick(FACT_KIND, e.target.value) || draft.kind)}
-              className={inputClass}
-            >
-              {FACT_KIND.map((k) => (
-                <option key={k} value={k}>
-                  {FACT_KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-
-        <Field label="Bağlam" hint="İşveren ya da proje adı.">
-          {(p) => (
+      <Field
+        label="Araçlar"
+        className="mt-4"
+        footer={
+          unknownTools.length > 0 ? (
+            <p className="mt-1 text-xs text-amber-200">Beceri sözlüğünde yok: {unknownTools.join(", ")}</p>
+          ) : null
+        }
+      >
+        {(p) => (
+          <>
             <input
               {...p}
               lang="en"
-              maxLength={120}
-              value={draft.context}
-              onChange={(e) => set("context", e.target.value)}
-              placeholder="Brew Games"
+              list={`${uid}-tools`}
+              autoComplete="off"
+              value={draft.tools}
+              onChange={(e) => set("tools", e.target.value)}
+              placeholder="Unity, C#"
               className={inputClass}
             />
-          )}
-        </Field>
-
-        <Field label="Başlangıç" hint="YYYY-AA ya da sadece yıl (YYYY). Bilmiyorsan boş bırak; ay uydurma.">
-          {(p) => (
-            <input
-              {...p}
-              type="text"
-              inputMode="numeric"
-              maxLength={7}
-              pattern="[0-9]{4}(-(0[1-9]|1[0-2]))?"
-              value={draft.start}
-              onChange={(e) => set("start", e.target.value.trim())}
-              placeholder="2024-09 ya da 2024"
-              className={inputClass}
-            />
-          )}
-        </Field>
-
-        <Field label="Bitiş" hint="Devam ediyorsa ya da tek bir tarihse boş bırak.">
-          {(p) => (
-            <input
-              {...p}
-              type="text"
-              inputMode="numeric"
-              maxLength={7}
-              pattern="[0-9]{4}(-(0[1-9]|1[0-2]))?"
-              value={draft.end}
-              onChange={(e) => set("end", e.target.value.trim())}
-              placeholder="2024-09 ya da 2024"
-              className={inputClass}
-            />
-          )}
-        </Field>
-
-        <Field
-          label="Rolüm"
-          hint="Onaylamak için gerekli. Led, Owned gibi güçlü fiiller sadece “Tek başıma” ve “Liderlik ettim” için kullanılır."
-        >
-          {(p) => (
-            <select
-              {...p}
-              value={draft.ownership}
-              onChange={(e) => set("ownership", pick(OWNERSHIP, e.target.value))}
-              className={inputClass}
-            >
-              <option value="">Seçilmedi</option>
-              {OWNERSHIP.map((o) => (
-                <option key={o} value={o}>
-                  {OWNERSHIP_LABEL[o]}
-                </option>
+            <datalist id={`${uid}-tools`}>
+              {toolOptions.map((o) => (
+                <option key={o} value={o} />
               ))}
-            </select>
-          )}
-        </Field>
+            </datalist>
+          </>
+        )}
+      </Field>
 
-        <Field label="Durum" hint="Onaylamak için gerekli. Prototip, jam gibi kapsam bilgisi CV'de korunur.">
-          {(p) => (
-            <select
-              {...p}
-              value={draft.status}
-              onChange={(e) => set("status", pick(FACT_STATUS, e.target.value))}
-              className={inputClass}
-            >
-              <option value="">Seçilmedi</option>
-              {FACT_STATUS.map((s) => (
-                <option key={s} value={s}>
-                  {FACT_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+      <details open={moreOpen} className="group mt-4 rounded-xl border border-line px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold text-mist hover:text-ink">
+          Daha fazla <span className="font-normal">(ölçüm, kapsam notu, kanıt, kart)</span>
+        </summary>
 
-        <Field
-          label="Araçlar"
-          hint="Virgülle ayır. Ör: Unity, C#, Photoshop"
-          className="sm:col-span-2"
-          footer={
-            unknownTools.length > 0 ? (
-              <p className="mt-1 text-xs text-amber-200">Beceri sözlüğünde yok: {unknownTools.join(", ")}</p>
-            ) : null
-          }
-        >
-          {(p) => (
-            <>
+        <div className="mt-4 grid gap-4">
+          <Field label="Kapsam notları" hint="Virgülle ayır. Ör: AI-assisted, illustrations not mine">
+            {(p) => (
               <input
                 {...p}
                 lang="en"
-                list={`${uid}-tools`}
                 autoComplete="off"
-                value={draft.tools}
-                onChange={(e) => set("tools", e.target.value)}
+                value={draft.qualifiers}
+                onChange={(e) => set("qualifiers", e.target.value)}
                 className={inputClass}
               />
-              <datalist id={`${uid}-tools`}>
-                {toolOptions.map((o) => (
-                  <option key={o} value={o} />
+            )}
+          </Field>
+
+          <fieldset>
+            <legend className={labelClass}>Ölçümler</legend>
+            <p className="text-xs text-mist">Sadece doğrulayabildiğin sayılar.</p>
+            {draft.metrics.length > 0 ? (
+              <ol className="mt-3 space-y-3">
+                {draft.metrics.map((m, i) => (
+                  <li key={m.key} className="rounded-xl border border-line p-3">
+                    <fieldset>
+                      <legend className="sr-only">Ölçüm {i + 1}</legend>
+                      <div className="grid gap-3 sm:grid-cols-[5.5rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-mist">Değer</span>
+                          <input
+                            ref={(el) => {
+                              if (el && focusMetric.current === m.key) {
+                                focusMetric.current = null;
+                                el.focus();
+                              }
+                            }}
+                            maxLength={20}
+                            inputMode="decimal"
+                            value={m.value}
+                            onChange={(e) => setMetric(m.key, "value", e.target.value)}
+                            placeholder="12"
+                            className={inputClass}
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-mist">Birim</span>
+                          <input
+                            lang="en"
+                            maxLength={20}
+                            value={m.unit}
+                            onChange={(e) => setMetric(m.key, "unit", e.target.value)}
+                            placeholder="%"
+                            className={inputClass}
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-mist">Ne ölçüyor</span>
+                          <input
+                            lang="en"
+                            maxLength={80}
+                            value={m.label}
+                            onChange={(e) => setMetric(m.key, "label", e.target.value)}
+                            placeholder="CTR on Meta ads"
+                            className={inputClass}
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-xs text-mist">Kaynak</span>
+                          <input
+                            maxLength={120}
+                            value={m.source}
+                            onChange={(e) => setMetric(m.key, "source", e.target.value)}
+                            placeholder="Meta Ads Manager raporu"
+                            className={inputClass}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => removeMetric(m.key)}
+                          aria-label={`Kaldır (ölçüm ${i + 1})`}
+                          className={`${smallDanger} justify-self-start`}
+                        >
+                          Kaldır
+                        </button>
+                      </div>
+                    </fieldset>
+                  </li>
                 ))}
-              </datalist>
-            </>
-          )}
-        </Field>
+              </ol>
+            ) : null}
+            {draft.metrics.length < MAX_METRICS ? (
+              <button
+                type="button"
+                ref={(el) => {
+                  if (el && focusAddMetric.current) {
+                    focusAddMetric.current = false;
+                    el.focus();
+                  }
+                }}
+                onClick={addMetric}
+                className={`${smallButton} mt-3`}
+              >
+                Ölçüm ekle
+              </button>
+            ) : (
+              <p className="mt-3 text-xs text-mist">En fazla {MAX_METRICS} ölçüm eklenebilir.</p>
+            )}
+          </fieldset>
 
-        <Field
-          label="Kapsam notları"
-          hint="Virgülle ayır, İngilizce. Ör: AI-assisted, illustrations not mine"
-          className="sm:col-span-2"
-        >
-          {(p) => (
-            <input
-              {...p}
-              lang="en"
-              autoComplete="off"
-              value={draft.qualifiers}
-              onChange={(e) => set("qualifiers", e.target.value)}
-              className={inputClass}
-            />
-          )}
-        </Field>
+          <Field label="Kanıt bağlantısı" hint="Mağaza sayfası, video, repo...">
+            {(p) => (
+              <input
+                {...p}
+                type="url"
+                inputMode="url"
+                maxLength={300}
+                value={draft.evidenceUrl}
+                onChange={(e) => set("evidenceUrl", e.target.value)}
+                placeholder="https://"
+                className={inputClass}
+              />
+            )}
+          </Field>
 
-        <fieldset className="sm:col-span-2">
-          <legend className={labelClass}>Ölçümler</legend>
-          <p className="text-xs text-mist">
-            Sadece doğrulayabildiğin sayılar. Kaynak: sayının nereden kontrol edilebileceği.
-          </p>
-          {draft.metrics.length > 0 ? (
-            <ol className="mt-3 space-y-3">
-              {draft.metrics.map((m, i) => (
-                <li key={m.key} className="rounded-xl border border-line p-3">
-                  <fieldset>
-                    <legend className="sr-only">Ölçüm {i + 1}</legend>
-                    <div className="grid gap-3 sm:grid-cols-[5.5rem_6.5rem_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
-                      <label className="block">
-                        <span className="mb-1 block text-xs text-mist">Değer</span>
-                        <input
-                          ref={(el) => {
-                            if (el && focusMetric.current === m.key) {
-                              focusMetric.current = null;
-                              el.focus();
-                            }
-                          }}
-                          maxLength={20}
-                          inputMode="decimal"
-                          value={m.value}
-                          onChange={(e) => setMetric(m.key, "value", e.target.value)}
-                          placeholder="12"
-                          className={inputClass}
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="mb-1 block text-xs text-mist">Birim</span>
-                        <input
-                          lang="en"
-                          maxLength={20}
-                          value={m.unit}
-                          onChange={(e) => setMetric(m.key, "unit", e.target.value)}
-                          placeholder="%"
-                          className={inputClass}
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="mb-1 block text-xs text-mist">Ne ölçüyor</span>
-                        <input
-                          lang="en"
-                          maxLength={80}
-                          value={m.label}
-                          onChange={(e) => setMetric(m.key, "label", e.target.value)}
-                          placeholder="CTR on Meta ads"
-                          className={inputClass}
-                        />
-                      </label>
-                      <label className="block">
-                        <span className="mb-1 block text-xs text-mist">Kaynak</span>
-                        <input
-                          maxLength={120}
-                          value={m.source}
-                          onChange={(e) => setMetric(m.key, "source", e.target.value)}
-                          placeholder="Meta Ads Manager raporu"
-                          className={inputClass}
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => removeMetric(m.key)}
-                        aria-label={`Kaldır (ölçüm ${i + 1})`}
-                        className={`${smallDanger} justify-self-start`}
-                      >
-                        Kaldır
-                      </button>
-                    </div>
-                  </fieldset>
-                </li>
-              ))}
-            </ol>
+          {fact ? (
+            <Field label="Kart" hint="Bilgiyi başka bir iş ya da projeye taşı.">
+              {(p) => (
+                <select {...p} value={draft.cardId} onChange={(e) => set("cardId", e.target.value)} className={inputClass}>
+                  {cards.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           ) : null}
-          {draft.metrics.length < MAX_METRICS ? (
-            <button
-              type="button"
-              ref={(el) => {
-                if (el && focusAddMetric.current) {
-                  focusAddMetric.current = false;
-                  el.focus();
-                }
-              }}
-              onClick={addMetric}
-              className={`${smallButton} mt-3`}
-            >
-              Ölçüm ekle
-            </button>
-          ) : (
-            <p className="mt-3 text-xs text-mist">En fazla {MAX_METRICS} ölçüm eklenebilir.</p>
-          )}
-        </fieldset>
 
-        <Field label="Kanıt bağlantısı" hint="İsteğe bağlı. Mağaza sayfası, video, repo..." className="sm:col-span-2">
-          {(p) => (
-            <input
-              {...p}
-              type="url"
-              inputMode="url"
-              maxLength={300}
-              value={draft.evidenceUrl}
-              onChange={(e) => set("evidenceUrl", e.target.value)}
-              placeholder="https://"
-              className={inputClass}
-            />
-          )}
-        </Field>
-      </div>
+          {fact && fact.origin !== "manual" && fact.sourceText ? (
+            <div>
+              <p className={labelClass}>Kaynak metin</p>
+              <p className="whitespace-pre-wrap break-words text-sm text-ink/80">{fact.sourceText}</p>
+            </div>
+          ) : null}
+        </div>
+      </details>
 
       {error ? (
-        <p role="alert" className={`mt-5 ${errorClass}`}>
+        <p role="alert" className={`mt-4 ${errorClass}`}>
           {error}
         </p>
       ) : null}
 
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className={`${buttonPrimary} disabled:opacity-60`}>
           {pending ? "Kaydediliyor…" : "Kaydet"}
         </button>
         <button type="button" onClick={cancel} disabled={pending} className={`${buttonSecondary} disabled:opacity-60`}>
           İptal
         </button>
+        {fact ? (
+          <button type="button" onClick={remove} disabled={pending} className={`${smallDanger} ml-auto`}>
+            Bilgiyi sil
+          </button>
+        ) : null}
       </div>
     </form>
   );

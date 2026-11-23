@@ -4,17 +4,21 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import {
   absenceInputSchema,
+  cardInputSchema,
   factInputSchema,
   skillInputSchema,
   type ActionResult,
 } from "../../_lib/schema";
 import {
   addAbsence,
+  createCard,
   createFact,
+  deleteCard,
   deleteFact,
   removeAbsence,
   removeSkill,
   setFactConfirmed,
+  updateCard,
   updateFact,
   upsertSkill,
 } from "@/server/data/facts";
@@ -28,10 +32,39 @@ function invalid(error: z.ZodError): ActionResult {
   return { ok: false, error: first ? `${first.path.join(".") || "Alan"}: ${first.message}` : "Geçersiz veri." };
 }
 
+export async function createCardAction(input: unknown): Promise<ActionResult> {
+  const parsed = cardInputSchema.safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  await createCard(parsed.data);
+  refresh();
+  return { ok: true };
+}
+
+export async function updateCardAction(id: unknown, input: unknown): Promise<ActionResult> {
+  const idOk = docId.safeParse(id);
+  const parsed = cardInputSchema.safeParse(input);
+  if (!idOk.success) return { ok: false, error: "Geçersiz kimlik." };
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await updateCard(idOk.data, parsed.data);
+  if (result.error) return { ok: false, error: result.error };
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteCardAction(id: unknown): Promise<ActionResult> {
+  const idOk = docId.safeParse(id);
+  if (!idOk.success) return { ok: false, error: "Geçersiz kimlik." };
+  const result = await deleteCard(idOk.data);
+  if (result.error) return { ok: false, error: result.error };
+  refresh();
+  return { ok: true };
+}
+
 export async function createFactAction(input: unknown): Promise<ActionResult> {
   const parsed = factInputSchema.safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
-  await createFact(parsed.data);
+  const result = await createFact(parsed.data);
+  if (result.error) return { ok: false, error: result.error };
   refresh();
   return { ok: true };
 }

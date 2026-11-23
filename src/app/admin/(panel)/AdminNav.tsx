@@ -8,12 +8,22 @@ const links = [
   { href: "/admin", label: "Pano" },
   { href: "/admin/facts", label: "Bilgi Bankası" },
   { href: "/admin/cv", label: "Ana CV" },
+  { href: "/admin/jobs", label: "İlanlar" },
+  { href: "/admin/versions", label: "CV'ler" },
 ];
 
 // Static navigation, no data. Each page still checks the owner itself.
 export default function AdminNav() {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+  return <NavBar isActive={(href) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href))} />;
+}
+
+// Shown while the path is not known yet (dynamic routes like /admin/jobs/[id] prerender without it)
+export function AdminNavFallback() {
+  return <NavBar isActive={() => false} />;
+}
+
+function NavBar({ isActive }: { isActive: (href: string) => boolean }) {
 
   return (
     <header className="border-b border-line print:hidden">
