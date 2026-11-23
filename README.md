@@ -12,14 +12,14 @@ npm run build   # production build
 
 | Route | Content |
 |---|---|
-| `/` | Work cards with looping previews (`public/media/previews/<name>.mp4` + `.jpg`), listed in `src/app/lib/site.ts` → `work` |
+| `/` | Work cards with looping previews and posters listed in `src/app/lib/site.ts` → `work` |
 | `/development` | Pirates Match: Unity WebGL build (`public/media/match3/game/`) + videos, and the Brew Games case (`public/media/gearbag/`) |
-| `/character-animations` | Videos from `public/media/charanim/` |
+| `/animations` | Featured chest animation from `public/media/animations/` and Unity character videos from `public/media/charanim/` |
 | `/marketing-videos` | Videos from `public/media/reels/` |
 | `/playable-ad` | Playable ad (`public/media/playablead/playablead.html`), loads when "Play" is pressed |
 | `/cv`, `/contact` | CV and contact details, from `site` in `src/app/lib/site.ts` |
 
-Old paths (`/match3`, `/charanim`, `/playablead`, `/reels`) redirect permanently to the new ones (`next.config.ts`).
+Old paths (`/match3`, `/charanim`, `/character-animations`, `/playablead`, `/reels`) redirect permanently to the new ones (`next.config.ts`).
 
 Each video's poster is the `.jpg` with the same name next to the `.mp4`.
 

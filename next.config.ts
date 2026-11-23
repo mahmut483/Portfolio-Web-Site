@@ -52,7 +52,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/match3", destination: "/development", permanent: true },
-      { source: "/charanim", destination: "/character-animations", permanent: true },
+      { source: "/charanim", destination: "/animations", permanent: true },
+      { source: "/character-animations", destination: "/animations", permanent: true },
       { source: "/playablead", destination: "/playable-ad", permanent: true },
       { source: "/reels", destination: "/marketing-videos", permanent: true },
     ];

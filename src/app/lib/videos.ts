@@ -45,7 +45,16 @@ export const videos: VideoInfo[] = [
     uploadDate: "2026-11-07T12:00:00+03:00",
   },
   {
-    page: "character-animations",
+    page: "animations",
+    src: "/media/animations/sandik.mp4",
+    poster: "/media/animations/sandik.jpg",
+    title: "Chest Animation",
+    description: "A short chest animation by Mahmut Karaarslan.",
+    duration: "PT7.04S",
+    uploadDate: "2026-11-23T00:00:00+03:00",
+  },
+  {
+    page: "animations",
     src: "/media/charanim/charanim1.mp4",
     poster: "/media/charanim/charanim1.jpg",
     title: "2D character rig demo",
@@ -54,7 +63,7 @@ export const videos: VideoInfo[] = [
     uploadDate: "2026-10-20T12:00:00+03:00",
   },
   {
-    page: "character-animations",
+    page: "animations",
     src: "/media/charanim/charanim2.mp4",
     poster: "/media/charanim/charanim2.jpg",
     title: "2D character animation 1",
@@ -63,7 +72,7 @@ export const videos: VideoInfo[] = [
     uploadDate: "2026-10-20T12:00:00+03:00",
   },
   {
-    page: "character-animations",
+    page: "animations",
     src: "/media/charanim/charanim3.mp4",
     poster: "/media/charanim/charanim3.jpg",
     title: "2D character animation 2",

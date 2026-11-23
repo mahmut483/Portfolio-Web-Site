@@ -39,8 +39,8 @@ async function fonts() {
 // and bundle the entire project.
 const readPoster: Record<WorkSlug, () => Promise<Buffer>> = {
   development: () => readFile(new URL("../../../public/media/previews/match3.jpg", import.meta.url)),
-  "character-animations": () =>
-    readFile(new URL("../../../public/media/previews/charanim.jpg", import.meta.url)),
+  animations: () =>
+    readFile(new URL("../../../public/media/animations/sandik.jpg", import.meta.url)),
   "playable-ad": () => readFile(new URL("../../../public/media/previews/playablead.jpg", import.meta.url)),
   "marketing-videos": () => readFile(new URL("../../../public/media/previews/reels.jpg", import.meta.url)),
 };

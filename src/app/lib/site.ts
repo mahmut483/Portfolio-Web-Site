@@ -65,12 +65,12 @@ export const work = [
     poster: "/media/previews/match3.jpg",
   },
   {
-    slug: "character-animations",
-    title: "Character Animations",
+    slug: "animations",
+    title: "Animations",
     description:
-      "2D character rigging and animation in Unity for game marketing creatives and gameplay, by Mahmut Karaarslan.",
-    preview: "/media/previews/charanim.mp4",
-    poster: "/media/previews/charanim.jpg",
+      "Chest animation, 2D character rigging and Unity animation for game marketing and gameplay by Mahmut Karaarslan.",
+    preview: "/media/animations/sandik.mp4",
+    poster: "/media/animations/sandik.jpg",
   },
   {
     slug: "playable-ad",
@@ -109,9 +109,9 @@ export const pages = {
 
 // Last real content change per route, for the sitemap. Update when a page's content changes.
 export const updated: Record<string, string> = {
-  "/": "2026-11-14",
+  "/": "2026-11-23",
   "/development": "2026-11-14",
-  "/character-animations": "2026-11-14",
+  "/animations": "2026-11-23",
   "/playable-ad": "2026-11-14",
   "/marketing-videos": "2026-11-14",
   "/cv": "2026-11-14",
