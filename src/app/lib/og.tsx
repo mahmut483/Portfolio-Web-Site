@@ -47,7 +47,8 @@ const readPoster: Record<WorkSlug, () => Promise<Buffer>> = {
 
 async function posterDataUri(slug: WorkSlug) {
   const file = await readPoster[slug]();
-  return `data:image/jpeg;base64,${file.toString("base64")}`;
+  const mimeType = slug === "marketing-creatives" ? "image/png" : "image/jpeg";
+  return `data:${mimeType};base64,${file.toString("base64")}`;
 }
 
 async function toJpeg(image: ImageResponse) {
