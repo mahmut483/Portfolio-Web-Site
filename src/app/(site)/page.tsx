@@ -31,6 +31,7 @@ export default function Home() {
                     src={item.preview}
                     poster={item.poster}
                     sizes="(min-width: 1280px) 296px, (min-width: 1024px) 23vw, 48vw"
+                    playOnScreen={item.slug !== "marketing-creatives"}
                   />
                 </div>
                 <div className="mt-3.5 flex items-center justify-between gap-3">

@@ -81,12 +81,12 @@ export const work = [
     poster: "/media/previews/playablead.jpg",
   },
   {
-    slug: "marketing-videos",
-    title: "Marketing Videos",
+    slug: "marketing-creatives",
+    title: "Marketing Creatives",
     description:
       "Video ad creatives for games, with 2D animation in Unity and editing in After Effects by Mahmut Karaarslan.",
-    preview: "/media/previews/reels.mp4",
-    poster: "/media/previews/reels.jpg",
+    preview: "/media/reels/mobile-marketing.mp4",
+    poster: "/media/reels/mobile-marketing-cover.png",
   },
 ] as const;
 
@@ -113,7 +113,7 @@ export const updated: Record<string, string> = {
   "/development": "2026-11-14",
   "/animations": "2026-11-23",
   "/playable-ad": "2026-11-14",
-  "/marketing-videos": "2026-11-14",
+  "/marketing-creatives": "2026-11-29",
   "/cv": "2026-11-14",
   "/contact": "2026-11-07",
 };

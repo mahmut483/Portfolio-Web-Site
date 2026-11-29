@@ -104,10 +104,7 @@ export default function AnimationsPage() {
               animations in Unity, assisted by AI tools throughout the production process.
             </p>
             <ToolsUsed
-              tools={[
-                { label: "Animation", value: "Unity 2D Animation" },
-                { label: "Rigging", value: "Unity Bone Rigging & 2D IK" },
-              ]}
+              tools={[{ label: "Animation", value: "Unity 2D Animation" }]}
             />
           </div>
 

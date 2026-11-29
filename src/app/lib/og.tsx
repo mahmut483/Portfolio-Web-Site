@@ -42,7 +42,7 @@ const readPoster: Record<WorkSlug, () => Promise<Buffer>> = {
   animations: () =>
     readFile(new URL("../../../public/media/animations/sandik.jpg", import.meta.url)),
   "playable-ad": () => readFile(new URL("../../../public/media/previews/playablead.jpg", import.meta.url)),
-  "marketing-videos": () => readFile(new URL("../../../public/media/previews/reels.jpg", import.meta.url)),
+  "marketing-creatives": () => readFile(new URL("../../../public/media/reels/mobile-marketing-cover.png", import.meta.url)),
 };
 
 async function posterDataUri(slug: WorkSlug) {

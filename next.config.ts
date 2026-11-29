@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
       },
       {
         // Videos, posters and game files rarely change: cache for a day, then revalidate in the
-        // background. After replacing a file in place, visitors may see the old one for up to a day.
+        // background. HTML has a separate no-cache rule below so updates appear immediately.
         source: "/media/:path*",
         headers: [
           { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
@@ -35,9 +35,12 @@ const nextConfig: NextConfig = {
       },
       {
         // The game and playable are embedded on /development and /playable-ad. Keep the bare
-        // HTML files out of search results so Google sends people to the pages instead.
+        // HTML files out of search results and revalidate them so game updates appear immediately.
         source: "/media/:path*/:file(.+\\.html)",
-        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "X-Robots-Tag", value: "noindex" },
+        ],
       },
       {
         source: "/media/match3/game/Build/:file(.+\\.unityweb)",
@@ -55,7 +58,8 @@ const nextConfig: NextConfig = {
       { source: "/charanim", destination: "/animations", permanent: true },
       { source: "/character-animations", destination: "/animations", permanent: true },
       { source: "/playablead", destination: "/playable-ad", permanent: true },
-      { source: "/reels", destination: "/marketing-videos", permanent: true },
+      { source: "/reels", destination: "/marketing-creatives", permanent: true },
+      { source: "/marketing-videos", destination: "/marketing-creatives", permanent: true },
     ];
   },
   turbopack: {

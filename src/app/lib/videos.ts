@@ -82,7 +82,17 @@ export const videos: VideoInfo[] = [
     uploadDate: "2026-10-20T12:00:00+03:00",
   },
   {
-    page: "marketing-videos",
+    page: "marketing-creatives",
+    src: "/media/reels/mobile-marketing.mp4",
+    poster: "/media/reels/mobile-marketing-cover.png",
+    title: "Mobile game marketing creative",
+    description:
+      "An updated vertical video ad creative for mobile game marketing by Mahmut Karaarslan.",
+    duration: "PT17.83S",
+    uploadDate: "2026-11-29T12:00:00+03:00",
+  },
+  {
+    page: "marketing-creatives",
     src: "/media/reels/reels1.mp4",
     poster: "/media/reels/reels1.jpg",
     title: "Black Ledger video ad 1",
@@ -92,7 +102,7 @@ export const videos: VideoInfo[] = [
     uploadDate: "2026-10-20T12:00:00+03:00",
   },
   {
-    page: "marketing-videos",
+    page: "marketing-creatives",
     src: "/media/reels/reels2.mp4",
     poster: "/media/reels/reels2.jpg",
     title: "Black Ledger video ad 2",
@@ -102,7 +112,7 @@ export const videos: VideoInfo[] = [
     uploadDate: "2026-10-20T12:00:00+03:00",
   },
   {
-    page: "marketing-videos",
+    page: "marketing-creatives",
     src: "/media/reels/reels3.mp4",
     poster: "/media/reels/reels3.jpg",
     title: "Playable ad promo video",

@@ -15,16 +15,17 @@ npm run build   # production build
 | `/` | Work cards with looping previews and posters listed in `src/app/lib/site.ts` → `work` |
 | `/development` | Pirates Match: Unity WebGL build (`public/media/match3/game/`) + videos, and the Brew Games case (`public/media/gearbag/`) |
 | `/animations` | Featured chest animation from `public/media/animations/` and Unity character videos from `public/media/charanim/` |
-| `/marketing-videos` | Videos from `public/media/reels/` |
+| `/marketing-creatives` | Video ad creatives from `public/media/reels/` |
 | `/playable-ad` | Playable ad (`public/media/playablead/playablead.html`), loads when "Play" is pressed |
 | `/cv`, `/contact` | CV and contact details, from `site` in `src/app/lib/site.ts` |
 
-Old paths (`/match3`, `/charanim`, `/character-animations`, `/playablead`, `/reels`) redirect permanently to the new ones (`next.config.ts`).
+Old paths (`/match3`, `/charanim`, `/character-animations`, `/playablead`, `/reels`, `/marketing-videos`) redirect permanently to the current routes (`next.config.ts`).
 
 Each video's poster is the `.jpg` with the same name next to the `.mp4`.
 
-Files under `/media` are cached by browsers for a day (`next.config.ts`). When replacing a file in place,
-visitors may see the old version for up to a day; rename it (e.g. `-v2`) to update immediately.
+Media files under `/media` are cached by browsers for a day (`next.config.ts`); HTML game files are
+revalidated on each request. When replacing a media file in place, visitors may see the old version
+for up to a day; rename it (e.g. `-v2`) to update immediately.
 
 ## Adding a video
 

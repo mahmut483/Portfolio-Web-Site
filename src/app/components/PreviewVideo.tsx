@@ -7,17 +7,18 @@ interface PreviewVideoProps {
   src: string;
   poster: string;
   sizes: string;
+  playOnScreen?: boolean;
 }
 
 // Muted loop that plays only while on screen. The poster stays underneath, so
 // reduced motion, data saver or a blocked autoplay simply leave the still image.
-export default function PreviewVideo({ src, poster, sizes }: PreviewVideoProps) {
+export default function PreviewVideo({ src, poster, sizes, playOnScreen = true }: PreviewVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !playOnScreen) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
@@ -51,7 +52,7 @@ export default function PreviewVideo({ src, poster, sizes }: PreviewVideoProps) 
       document.removeEventListener("visibilitychange", sync);
       video.pause();
     };
-  }, [src]);
+  }, [src, playOnScreen]);
 
   return (
     <>

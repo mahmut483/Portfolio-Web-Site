@@ -14,7 +14,7 @@ export const metadata: Metadata = pageMetadata({
   description: item.description,
 });
 
-const GAME = "/media/playablead/playablead.html";
+const GAME = "/media/playablead/playablead.html?v=20261130";
 
 export default function PlayableAdPage() {
   return (
